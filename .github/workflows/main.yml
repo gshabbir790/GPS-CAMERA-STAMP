@@ -73,6 +73,9 @@ jobs:
           sed "s/__PKG__/${PKG}/" android_overrides/MainActivity.kt.tpl > "$MAIN_KT"
           APP_KT="$(dirname "$MAIN_KT")/App.kt"
           sed "s/__PKG__/${PKG}/" android_overrides/App.kt.tpl > "$APP_KT"
+          # Notifications + background check (WorkManager)
+          PUSH_KT="$(dirname "$MAIN_KT")/PushCore.kt"
+          sed "s/__PKG__/${PKG}/" android_overrides/PushCore.kt.tpl > "$PUSH_KT"
 
           # Video stamp (Media3 Transformer) dependencies
           if [ -f android/app/build.gradle.kts ]; then
@@ -82,6 +85,7 @@ jobs:
               echo '    implementation("androidx.media3:media3-transformer:1.4.1")'
               echo '    implementation("androidx.media3:media3-effect:1.4.1")'
               echo '    implementation("androidx.media3:media3-common:1.4.1")'
+              echo '    implementation("androidx.work:work-runtime:2.9.1")'
               echo '}'
             } >> android/app/build.gradle.kts
           elif [ -f android/app/build.gradle ]; then
@@ -91,6 +95,7 @@ jobs:
               echo "    implementation 'androidx.media3:media3-transformer:1.4.1'"
               echo "    implementation 'androidx.media3:media3-effect:1.4.1'"
               echo "    implementation 'androidx.media3:media3-common:1.4.1'"
+              echo "    implementation 'androidx.work:work-runtime:2.9.1'"
               echo '}'
             } >> android/app/build.gradle
           else
@@ -110,6 +115,8 @@ jobs:
             echo '-keep class * extends androidx.room.RoomDatabase { *; }'
             echo '-keepclassmembers class * extends androidx.room.RoomDatabase { <init>(...); }'
             echo '-dontwarn androidx.work.**'
+            echo '-keep class * extends androidx.work.ListenableWorker { public <init>(...); }'
+            echo "-keep class ${PKG}.PushWorker { *; }"
           } > android/app/extra-proguard-rules.pro
           # Fixed signing key (same certificate on every build => updates install over old app)
           cp ci/debug.keystore android/app/release.keystore
@@ -128,7 +135,9 @@ jobs:
               echo '    buildTypes {'
               echo '        getByName("release") {'
               echo '            signingConfig = signingConfigs.getByName("fixed")'
-              echo '            proguardFiles("extra-proguard-rules.pro")'
+              echo '            isMinifyEnabled = true'
+              echo '            isShrinkResources = true'
+              echo '            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "extra-proguard-rules.pro")' 
               echo '        }'
               echo '    }'
               echo '}'
@@ -148,7 +157,9 @@ jobs:
               echo '    buildTypes {'
               echo '        release {'
               echo '            signingConfig signingConfigs.fixed'
-              echo "            proguardFiles 'extra-proguard-rules.pro'"
+              echo '            minifyEnabled true'
+              echo '            shrinkResources true'
+              echo "            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'extra-proguard-rules.pro'"
               echo '        }'
               echo '    }'
               echo '}'
